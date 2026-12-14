@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel 3D de Sorteio de Nomes</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338bdf8'/%3E%3Cstop offset='1' stop-color='%236366f1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23040714'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="canvas-container" aria-label="Painel 3D animado de sorteio de nomes"></div>
+
+    <div class="hud">
+      <!-- Barra Superior -->
+      <header class="hud-top">
+        <div class="brand glass-panel">
+          <div class="brand-dot"></div>
+          <div>
+            <h1>Painel de Sorteio 3D</h1>
+            <p id="status-subtitle">Carregando nomes de <code>nomes.txt</code>...</p>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-sound" class="icon-btn glass-panel" type="button" title="Alternar efeitos sonoros">
+            <span id="sound-icon">🔊</span>
+            <span class="btn-label">Som</span>
+          </button>
+
+          <button id="btn-reload" class="icon-btn glass-panel" type="button" title="Recarregar arquivo nomes.txt">
+            <span>↻</span>
+            <span class="btn-label">Recarregar</span>
+          </button>
+
+          <button id="btn-pool-modal" class="icon-btn glass-panel" type="button" title="Ver participantes na urna">
+            <span>☰</span>
+            <span class="btn-label">Urna</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mensagem de erro/vazio -->
+      <div id="empty-alert" class="empty-alert glass-panel hidden">
+        <h2>Nenhum nome encontrado</h2>
+        <p id="empty-message">
+          Adicione ao menos um nome por linha no arquivo <code>nomes.txt</code> na raiz do projeto e clique em
+          <strong>Recarregar</strong>.
+        </p>
+      </div>
+
+      <!-- Painel Lateral Fixo: Nomes Sorteados -->
+      <aside id="winners-sidebar" class="winners-sidebar glass-panel" aria-label="Painel lateral de nomes sorteados">
+        <div class="sidebar-header">
+          <div class="sidebar-title-wrap">
+            <span class="sidebar-star">★</span>
+            <div>
+              <h2>Nomes Sorteados</h2>
+              <span class="sidebar-count"><strong id="winners-count">0</strong> registrado(s)</span>
+            </div>
+          </div>
+          <button
+            id="btn-toggle-sidebar"
+            class="collapse-btn"
+            type="button"
+            title="Recolher ou expandir painel lateral"
+            aria-label="Recolher ou expandir painel lateral"
+          >
+            ▸
+          </button>
+        </div>
+
+        <div id="sidebar-body" class="sidebar-body">
+          <p id="no-winners-hint" class="muted-hint">
+            Os nomes sorteados aparecerão aqui e ficarão salvos até que você clique em Resetar.
+          </p>
+          <ol id="winners-list" class="winners-history-list"></ol>
+        </div>
+
+        <div id="sidebar-footer" class="sidebar-footer">
+          <button id="btn-reset-winners" class="reset-btn" type="button" disabled>
+            ↺ Resetar listagem
+          </button>
+        </div>
+      </aside>
+
+      <!-- Modal/Popover opcional da Urna Atual -->
+      <aside id="pool-drawer" class="pool-drawer glass-panel hidden" aria-label="Participantes na urna">
+        <div class="drawer-header">
+          <h2>Participantes na urna (<span id="pool-count">0</span>)</h2>
+          <button id="btn-close-pool" class="close-btn" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <ul id="pool-list" class="name-list"></ul>
+      </aside>
+
+      <!-- Barra Inferior de Controles -->
+      <footer class="hud-bottom">
+        <!-- Estado: Espera -->
+        <div id="controls-idle" class="controls-group">
+          <label class="toggle-option glass-panel">
+            <input id="chk-remove-winner" type="checkbox" />
+            <span>Remover vencedor após o sorteio</span>
+          </label>
+
+          <button id="btn-start" class="primary-btn" type="button">
+            <span class="btn-glow"></span>
+            <span>Iniciar Sorteio (10s)</span>
+          </button>
+          <span class="shortcut-hint">Dica: pressione <kbd>Espaço</kbd> para sortear ou arraste para girar o 3D</span>
+        </div>
+
+        <!-- Estado: Sorteando (10 segundos) -->
+        <div id="controls-drawing" class="drawing-panel glass-panel hidden">
+          <div class="drawing-header">
+            <span id="drawing-phase-label" class="phase-label">Iniciando vórtice 3D...</span>
+            <span id="countdown-text" class="countdown-text">10.0s</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Estado: Vencedor -->
+        <div id="controls-winner" class="winner-panel glass-panel hidden">
+          <div class="winner-info">
+            <span class="winner-badge">★ NOME SORTEADO ★</span>
+            <strong id="winner-name-display" class="winner-name"></strong>
+          </div>
+          <div class="winner-actions">
+            <button id="btn-back-orbit" class="secondary-btn" type="button">Voltar à Órbita</button>
+            <button id="btn-draw-again" class="primary-btn" type="button">Sortear Novamente (10s)</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
